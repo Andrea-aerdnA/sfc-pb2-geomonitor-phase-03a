@@ -4,6 +4,7 @@ import requests.exceptions
 from django.http import JsonResponse
 from .models import Event
 from .usgs_service import fetch_live_earthquakes
+from django.views.decorators.csrf import csrf_exempt
 
 
 def event_list(request):
@@ -68,3 +69,41 @@ def earthquakes_live(request):
         return JsonResponse({"error": f"USGS API error: {e}"}, status=503)
 
     return JsonResponse({"earthquakes": earthquakes})
+
+
+
+@csrf_exempt
+def import_events(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST request required."}, status=405)
+
+    try:
+        earthquakes = fetch_live_earthquakes()
+    except (requests.exceptions.RequestException, Exception) as e:
+        return JsonResponse(
+            {"error": f"Failed to fetch data from USGS API: {str(e)}"},
+            status=503,)
+
+    created_count = 0
+    existing_count = 0
+
+    for eq in earthquakes:
+        _, created = Event.objects.get_or_create(
+            usgs_id=eq["id"],
+            defaults={
+                "magnitude": eq["magnitude"],
+                "place": eq["place"],
+                "time": eq["time"],
+                "latitude": eq["latitude"],
+                "longitude": eq["longitude"],},)
+
+        if created:
+            created_count += 1
+        else:
+            existing_count += 1
+
+    return JsonResponse(
+        {   "created": created_count,
+            "existing": existing_count,
+            "total": len(earthquakes),},
+        status=200,)

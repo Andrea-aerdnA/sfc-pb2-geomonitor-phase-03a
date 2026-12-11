@@ -37,3 +37,16 @@ class Event(models.Model):
             "tsunami": 1 if self.tsunami else 0,
             "alert": self.alert,
         }
+
+
+
+
+class Visit(models.Model):
+    event_usgs_id = models.CharField(max_length=20)
+    date = models.CharField(max_length=10)
+    notes = models.TextField(default="")
+    transport = models.CharField(max_length=20)
+
+
+    def __str__(self):
+        return f"Visit to {self.event_usgs_id} on {self.date}"
